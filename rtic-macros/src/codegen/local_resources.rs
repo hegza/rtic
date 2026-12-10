@@ -17,25 +17,11 @@ pub fn codegen(app: &App, _analysis: &Analysis) -> TokenStream2 {
 
         let attrs = &res.attrs;
 
-        // late resources in `util::link_section_uninit`
-        // unless user specifies custom link section
-        let section = if attrs.iter().any(|attr| {
-            let is_link_section = attr.path().is_ident("link_section");
-            let is_unsafe = attr.path().is_ident("unsafe");
-            let is_embedded_link_section = match attr.parse_args() {
-                Ok(syn::Expr::Assign(assign)) => match &*assign.left {
-                    syn::Expr::Path(path) => path.path.is_ident("link_section"),
-                    _ => false,
-                },
-                _ => false,
-            };
-
-            is_link_section || (is_unsafe && is_embedded_link_section)
-        }) {
-            None
-        } else {
-            Some(util::link_section_uninit())
-        };
+        // Resources are deliberately NOT placed in an `.uninit` link section. Such sections are
+        // NOLOAD in common linker scripts, but LLVM may fold a resource that `init` writes once
+        // with a compile-time constant into the static's initializer and drop the store (seen with
+        // fat LTO on esp32c3). The initializer then never reaches RAM and the resource holds
+        // garbage. A user-specified `#[link_section]` in `attrs` is still honoured.
 
         // For future use
         // let doc = format!(" RTIC internal: {}:{}", file!(), line!());
@@ -46,7 +32,6 @@ pub fn codegen(app: &App, _analysis: &Analysis) -> TokenStream2 {
             #[doc(hidden)]
             #(#attrs)*
             #(#cfgs)*
-            #section
             static #mangled_name: rtic::RacyCell<core::mem::MaybeUninit<#ty>> = rtic::RacyCell::new(core::mem::MaybeUninit::uninit());
         ));
     }

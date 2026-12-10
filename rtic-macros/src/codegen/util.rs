@@ -1,5 +1,4 @@
 use crate::syntax::{ast::App, Context};
-use core::sync::atomic::{AtomicUsize, Ordering};
 use proc_macro2::{Span, TokenStream as TokenStream2};
 use quote::quote;
 use syn::{Ident, PatType};
@@ -14,19 +13,6 @@ pub fn mark_internal_name(name: &str) -> Ident {
 /// Generate an internal identifier for tasks
 pub fn internal_task_ident(task: &Ident, ident_name: &str) -> Ident {
     mark_internal_name(&format!("{task}_{ident_name}"))
-}
-
-fn link_section_index() -> usize {
-    static INDEX: AtomicUsize = AtomicUsize::new(0);
-
-    INDEX.fetch_add(1, Ordering::Relaxed)
-}
-
-/// Add `link_section` attribute
-pub fn link_section_uninit() -> TokenStream2 {
-    let section = format!(".uninit.rtic{}", link_section_index());
-
-    quote!(#[link_section = #section])
 }
 
 /// Regroups the inputs of a task
